@@ -22,7 +22,11 @@ WORKDIR /app
 COPY . /app
 COPY var/docker/nginx.conf /etc/nginx/nginx.conf
 
-RUN pnpm install
+# Travelsats fork: pin the dependency graph to pnpm-lock.yaml. Without this,
+# every rebuild re-resolves transitive dependencies and can silently pull a
+# different nested @noble/hashes under nostr-tools, which is what breaks
+# signing with "expected Uint8Array, got type=string" (upstream #1891).
+RUN pnpm install --frozen-lockfile
 RUN NODE_OPTIONS="--max-old-space-size=4096" pnpm run build
 
 CMD ["sh", "-c", "nginx && pnpm run pm2"]
