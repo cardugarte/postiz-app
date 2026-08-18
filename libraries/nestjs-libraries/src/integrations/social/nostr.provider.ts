@@ -129,6 +129,20 @@ export class NostrProvider extends SocialAbstract implements SocialProvider {
     return id;
   }
 
+  private toSecretKey(password: string): Uint8Array {
+    const hex = (password || '').trim().replace(/^0x/, '');
+
+    if (!/^[0-9a-f]{64}$/i.test(hex)) {
+      throw new Error(
+        'Invalid Nostr private key: expected a 64-character HEX string'
+      );
+    }
+
+    return Uint8Array.from(
+      hex.match(/.{1,2}/g)!.map((byte) => parseInt(byte, 16))
+    );
+  }
+
   async authenticate(params: {
     code: string;
     codeVerifier: string;
@@ -137,11 +151,7 @@ export class NostrProvider extends SocialAbstract implements SocialProvider {
     try {
       const body = JSON.parse(Buffer.from(params.code, 'base64').toString());
 
-      const pubkey = getPublicKey(
-        Uint8Array.from(
-          body.password.match(/.{1,2}/g).map((byte: any) => parseInt(byte, 16))
-        )
-      );
+      const pubkey = getPublicKey(this.toSecretKey(body.password));
 
       const user = await this.findRelayInformation(pubkey);
 
@@ -182,7 +192,7 @@ export class NostrProvider extends SocialAbstract implements SocialProvider {
         tags: [],
         created_at: Math.floor(Date.now() / 1000),
       },
-      password
+      this.toSecretKey(password)
     );
 
     const eventId = await this.publish(id, textEvent);
@@ -219,7 +229,7 @@ export class NostrProvider extends SocialAbstract implements SocialProvider {
         ],
         created_at: Math.floor(Date.now() / 1000),
       },
-      password
+      this.toSecretKey(password)
     );
 
     const eventId = await this.publish(id, textEvent);
