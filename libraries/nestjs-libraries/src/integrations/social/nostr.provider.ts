@@ -102,37 +102,26 @@ export class NostrProvider extends SocialAbstract implements SocialProvider {
     return {};
   }
 
-  private async publish(pubkey: string, event: any) {
-    let id = '';
+  private async publish(event: any) {
+    let accepted = false;
     for (const relay of list) {
       try {
         const relayInstance = await Relay.connect(relay);
-        const value = new Promise<any>((resolve) => {
-          relayInstance.subscribe([{ kinds: [1], authors: [pubkey] }], {
-            eoseTimeout: 6000,
-            onevent: (event) => {
-              resolve(event);
-            },
-            oneose: () => {
-              resolve({});
-            },
-            onclose: () => {
-              resolve({});
-            },
-          });
-        });
-
         await relayInstance.publish(event);
-        const all = await value;
         relayInstance.close();
-        // relayInstance.close();
-        id = id || all?.id;
+        accepted = true;
       } catch (err) {
         /**empty**/
       }
     }
 
-    return id;
+    if (!accepted) {
+      throw new Error('Could not publish the event to any Nostr relay');
+    }
+
+    // finalizeEvent() already computed the event id locally, it is the
+    // sha256 of the serialized event and does not depend on any relay.
+    return event.id;
   }
 
   async authenticate(params: {
@@ -187,7 +176,7 @@ export class NostrProvider extends SocialAbstract implements SocialProvider {
       this.secretKey(password)
     );
 
-    const eventId = await this.publish(id, textEvent);
+    const eventId = await this.publish(textEvent);
 
     return [
       {
@@ -224,7 +213,7 @@ export class NostrProvider extends SocialAbstract implements SocialProvider {
       this.secretKey(password)
     );
 
-    const eventId = await this.publish(id, textEvent);
+    const eventId = await this.publish(textEvent);
 
     return [
       {
